@@ -2,17 +2,21 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { register } from "@/lib/api/auth";
+import { addPracticeLanguages } from "@/lib/api/users";
 import { ApiError } from "@/lib/api/client";
 import { getToken } from "@/lib/session";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 jest.mock("@/lib/api/auth", () => ({ register: jest.fn() }));
+jest.mock("@/lib/api/users", () => ({ addPracticeLanguages: jest.fn().mockResolvedValue([]) }));
 
 const registerMock = register as jest.MockedFunction<typeof register>;
 
 async function fillValidForm() {
   const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Prénom"), "Milan");
+  await user.type(screen.getByLabelText("Nom"), "Dupont");
   await user.type(screen.getByLabelText("Adresse e-mail"), "milan@fluently.app");
   await user.type(screen.getByLabelText("Mot de passe"), "motdepasse1");
   await user.type(screen.getByLabelText("Confirmer le mot de passe"), "motdepasse1");
@@ -56,8 +60,10 @@ describe("RegisterForm (FRONT-01)", () => {
     expect(registerMock).toHaveBeenCalledWith({
       email: "milan@fluently.app",
       password: "motdepasse1",
-      languages: ["en"],
+      firstName: "Milan",
+      lastName: "Dupont",
     });
+    expect(addPracticeLanguages).toHaveBeenCalledWith(["en"]);
     expect(getToken()).toBe("jwt");
     expect(push).toHaveBeenCalledWith("/profile/setup");
   });

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { register } from "@/lib/api/auth";
+import { addPracticeLanguages } from "@/lib/api/users";
 import { ApiError } from "@/lib/api/client";
 import { LANGUAGES } from "@/lib/languages";
 import { setToken } from "@/lib/session";
@@ -13,6 +14,8 @@ import {
 } from "@/lib/validation/register";
 
 const INITIAL_VALUES: RegisterFormValues = {
+  firstName: "",
+  lastName: "",
   email: "",
   password: "",
   confirmPassword: "",
@@ -57,9 +60,12 @@ export function RegisterForm() {
       const { accessToken } = await register({
         email: values.email.trim(),
         password: values.password,
-        languages: values.languages,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
       });
       setToken(accessToken);
+      // Le compte existe déjà : un échec ici ne bloque pas, les langues se règlent sur /profile/setup.
+      await addPracticeLanguages(values.languages);
       router.push("/profile/setup");
     } catch (error) {
       setSubmitError(
@@ -78,6 +84,33 @@ export function RegisterForm() {
           {submitError}
         </p>
       )}
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field id="firstName" label="Prénom" error={errors.firstName}>
+          <input
+            id="firstName"
+            type="text"
+            autoComplete="given-name"
+            className={inputClass}
+            value={values.firstName}
+            onChange={(e) => update("firstName", e.target.value)}
+            aria-invalid={!!errors.firstName}
+            aria-describedby={errors.firstName ? "firstName-error" : undefined}
+          />
+        </Field>
+        <Field id="lastName" label="Nom" error={errors.lastName}>
+          <input
+            id="lastName"
+            type="text"
+            autoComplete="family-name"
+            className={inputClass}
+            value={values.lastName}
+            onChange={(e) => update("lastName", e.target.value)}
+            aria-invalid={!!errors.lastName}
+            aria-describedby={errors.lastName ? "lastName-error" : undefined}
+          />
+        </Field>
+      </div>
 
       <Field id="email" label="Adresse e-mail" error={errors.email}>
         <input

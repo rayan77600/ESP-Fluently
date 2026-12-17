@@ -16,9 +16,13 @@ export function EventCard({ event }: { event: EventSummary }) {
   return (
     <article className="flex flex-col rounded-2xl border border-border bg-surface p-5 shadow-sm transition-shadow hover:shadow-md">
       <div className="mb-2 flex items-center justify-between gap-2 text-xs font-medium">
-        <span className="rounded-full bg-brand-soft px-2.5 py-1 text-brand">
-          {EVENT_TYPE_LABELS[event.type]}
-        </span>
+        {event.type ? (
+          <span className="rounded-full bg-brand-soft px-2.5 py-1 text-brand">
+            {EVENT_TYPE_LABELS[event.type]}
+          </span>
+        ) : (
+          <span />
+        )}
         <time dateTime={event.eventDate} className="text-muted capitalize">
           {dateFormatter.format(new Date(event.eventDate))}
         </time>

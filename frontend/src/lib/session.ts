@@ -27,3 +27,20 @@ export function clearToken(): void {
     // ignoré
   }
 }
+
+/**
+ * Id de l'utilisateur connecté, lu dans le JWT (claim `sub`). Sert uniquement à l'affichage :
+ * la signature n'est pas vérifiée ici, c'est le backend qui fait foi.
+ */
+export function getCurrentUserId(): string | null {
+  const token = getToken();
+  const payload = token?.split(".")[1];
+  if (!payload) return null;
+  try {
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    const sub = (JSON.parse(json) as { sub?: unknown }).sub;
+    return sub === undefined || sub === null ? null : String(sub);
+  } catch {
+    return null;
+  }
+}

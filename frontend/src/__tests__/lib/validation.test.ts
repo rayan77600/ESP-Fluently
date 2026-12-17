@@ -1,6 +1,8 @@
 import { validateRegister, type RegisterFormValues } from "@/lib/validation/register";
 
 const valid: RegisterFormValues = {
+  firstName: "Milan",
+  lastName: "Dupont",
   email: "milan@fluently.app",
   password: "motdepasse1",
   confirmPassword: "motdepasse1",
@@ -11,6 +13,12 @@ const valid: RegisterFormValues = {
 describe("validateRegister", () => {
   it("accepte un formulaire valide", () => {
     expect(validateRegister(valid)).toEqual({});
+  });
+
+  it("exige le prénom et le nom", () => {
+    const errors = validateRegister({ ...valid, firstName: " ", lastName: "" });
+    expect(errors.firstName).toBeDefined();
+    expect(errors.lastName).toBeDefined();
   });
 
   it("exige un e-mail valide", () => {

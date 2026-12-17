@@ -81,7 +81,8 @@ export function EventDetails({ id }: { id: string }) {
         status: "success",
         event: {
           ...event,
-          participantsCount: event.participantsCount + 1,
+          // Une demande en attente ne prend pas encore de place.
+          participantsCount: event.participantsCount + (status === "ACCEPTED" ? 1 : 0),
           myParticipation: { status },
         },
       },
@@ -98,9 +99,11 @@ export function EventDetails({ id }: { id: string }) {
           ← Tous les événements
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium">
-          <span className="rounded-full bg-brand-soft px-2.5 py-1 text-brand">
-            {EVENT_TYPE_LABELS[event.type]}
-          </span>
+          {event.type && (
+            <span className="rounded-full bg-brand-soft px-2.5 py-1 text-brand">
+              {EVENT_TYPE_LABELS[event.type]}
+            </span>
+          )}
           {event.languages.map((language) => (
             <span key={language.code} className="rounded-md border border-border px-2 py-0.5">
               {language.name}

@@ -82,7 +82,25 @@ describe("EventDetails (FRONT-03)", () => {
     expect(joinEventMock).not.toHaveBeenCalled();
   });
 
-  it("rejoint l'événement et met à jour l'affichage", async () => {
+  it("envoie une demande de participation, en attente de l'hôte", async () => {
+    setToken("jwt");
+    getEventMock.mockResolvedValue(openEvent);
+    joinEventMock.mockResolvedValue({
+      id: "p1",
+      eventId: "1",
+      status: "PENDING",
+      joinedAt: new Date().toISOString(),
+    });
+    const user = userEvent.setup();
+    render(<EventDetails id="1" />);
+    await user.click(await screen.findByRole("button", { name: "Rejoindre" }));
+
+    expect(joinEventMock).toHaveBeenCalledWith("1");
+    expect(await screen.findByRole("status")).toHaveTextContent("en attente de l'hôte");
+    expect(screen.getByRole("heading", { name: "Participants (8/12)" })).toBeInTheDocument();
+  });
+
+  it("compte la place quand la participation est acceptée d'emblée", async () => {
     setToken("jwt");
     getEventMock.mockResolvedValue(openEvent);
     joinEventMock.mockResolvedValue({
@@ -94,10 +112,15 @@ describe("EventDetails (FRONT-03)", () => {
     const user = userEvent.setup();
     render(<EventDetails id="1" />);
     await user.click(await screen.findByRole("button", { name: "Rejoindre" }));
-
-    expect(joinEventMock).toHaveBeenCalledWith("1");
     expect(await screen.findByRole("status")).toHaveTextContent("Vous participez");
     expect(screen.getByRole("heading", { name: "Participants (9/12)" })).toBeInTheDocument();
+  });
+
+  it("n'affiche pas de badge de type quand l'événement n'en a pas", async () => {
+    getEventMock.mockResolvedValue(withOverrides({ type: undefined }));
+    render(<EventDetails id="1" />);
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText("Café linguistique")).not.toBeInTheDocument();
   });
 
   it.each([

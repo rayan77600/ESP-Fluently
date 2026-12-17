@@ -22,7 +22,8 @@ export interface EventSummary {
   city: string;
   location: string;
   eventDate: string; // ISO 8601
-  type: EventType;
+  /** Absent du backend actuel : affiché et filtrable seulement s'il est renseigné. */
+  type?: EventType;
   languages: Language[];
   maxParticipants: number;
   participantsCount: number;
@@ -49,11 +50,12 @@ export interface EventFilters {
   limit?: number;
 }
 
-/** Body de POST /auth/register (BACK-01). */
+/** Body de POST /auth/register (RegisterDto du backend). */
 export interface RegisterPayload {
   email: string;
   password: string;
-  languages: string[]; // codes langue
+  firstName: string;
+  lastName: string;
 }
 
 export interface AuthResponse {

@@ -1,4 +1,6 @@
 export interface RegisterFormValues {
+  firstName: string;
+  lastName: string;
   email: string;
   password: string;
   confirmPassword: string;
@@ -14,6 +16,9 @@ export const PASSWORD_MIN_LENGTH = 8;
 /** Validation côté client ; le backend reste la source de vérité (class-validator). */
 export function validateRegister(values: RegisterFormValues): RegisterErrors {
   const errors: RegisterErrors = {};
+
+  if (!values.firstName.trim()) errors.firstName = "Le prénom est obligatoire.";
+  if (!values.lastName.trim()) errors.lastName = "Le nom est obligatoire.";
 
   if (!values.email.trim()) {
     errors.email = "L'adresse e-mail est obligatoire.";

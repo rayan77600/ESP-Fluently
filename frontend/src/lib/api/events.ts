@@ -7,32 +7,45 @@ import type {
 } from "@/types";
 import { MOCK_EVENTS } from "@/lib/mocks/events";
 import { MOCK_EVENT_DETAILS } from "@/lib/mocks/eventDetails";
-import { getToken } from "@/lib/session";
+import { getCurrentUserId, getToken } from "@/lib/session";
+import {
+  toEventDetail,
+  toEventSummary,
+  toParticipation,
+  type BackendEvent,
+  type BackendParticipation,
+} from "./backend";
 import { ApiError, USE_MOCKS, apiFetch, buildQuery } from "./client";
 
 export const DEFAULT_PAGE_SIZE = 12;
 
-/** GET /events — liste filtrée et paginée (BACK-05). */
-export function getEvents(
+/**
+ * GET /events — liste filtrée et paginée.
+ * Le backend ne filtre aujourd'hui que par ville et renvoie tout sans pagination :
+ * les autres filtres et la pagination sont appliqués ici en attendant BACK-05 complet.
+ */
+export async function getEvents(
   filters: EventFilters = {},
   init?: RequestInit,
 ): Promise<Paginated<EventSummary>> {
   const page = filters.page ?? 1;
   const limit = filters.limit ?? DEFAULT_PAGE_SIZE;
 
-  if (USE_MOCKS) return mockGetEvents({ ...filters, page, limit });
+  if (USE_MOCKS) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return paginate(filterEvents(MOCK_EVENTS, filters), page, limit);
+  }
 
-  return apiFetch<Paginated<EventSummary>>(
-    `/events${buildQuery({
-      date: filters.date,
-      city: filters.city,
-      language: filters.language,
-      type: filters.type,
-      page,
-      limit,
-    })}`,
+  const events = await apiFetch<BackendEvent[]>(
+    `/events${buildQuery({ city: filters.city?.trim() })}`,
     init,
   );
+  return paginate(filterEvents(events.map(toEventSummary), filters), page, limit);
+}
+
+function paginate<T>(items: T[], page: number, limit: number): Paginated<T> {
+  const start = (page - 1) * limit;
+  return { data: items.slice(start, start + limit), total: items.length, page, limit };
 }
 
 /** Reproduit côté client le filtrage attendu du backend. */
@@ -52,30 +65,21 @@ function toLocalDate(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-async function mockGetEvents(
-  filters: EventFilters & { page: number; limit: number },
-): Promise<Paginated<EventSummary>> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  const all = filterEvents(MOCK_EVENTS, filters);
-  const start = (filters.page - 1) * filters.limit;
-  return {
-    data: all.slice(start, start + filters.limit),
-    total: all.length,
-    page: filters.page,
-    limit: filters.limit,
-  };
-}
-
 /** GET /events/:id — détail complet d'un événement. */
-export function getEvent(id: string, init?: RequestInit): Promise<EventDetail> {
+export async function getEvent(id: string, init?: RequestInit): Promise<EventDetail> {
   if (USE_MOCKS) return mockGetEvent(id);
-  return apiFetch<EventDetail>(`/events/${encodeURIComponent(id)}`, init);
+  const event = await apiFetch<BackendEvent>(`/events/${encodeURIComponent(id)}`, init);
+  return toEventDetail(event, getCurrentUserId());
 }
 
-/** POST /events/:id/join — rejoindre un événement (BACK-06). */
-export function joinEvent(id: string): Promise<Participation> {
+/** POST /participations/events/:id/join — demande de participation, en attente de l'hôte. */
+export async function joinEvent(id: string): Promise<Participation> {
   if (USE_MOCKS) return mockJoinEvent(id);
-  return apiFetch<Participation>(`/events/${encodeURIComponent(id)}/join`, { method: "POST" });
+  const participation = await apiFetch<BackendParticipation>(
+    `/participations/events/${encodeURIComponent(id)}/join`,
+    { method: "POST" },
+  );
+  return toParticipation(participation);
 }
 
 // Participations créées pendant la session en mode mock.
@@ -86,11 +90,7 @@ async function mockGetEvent(id: string): Promise<EventDetail> {
   const event = MOCK_EVENT_DETAILS[id];
   if (!event) throw new ApiError(404, "Cet événement n'existe pas ou a été supprimé.");
   if (!mockJoined.has(id)) return event;
-  return {
-    ...event,
-    participantsCount: event.participantsCount + 1,
-    myParticipation: { status: "ACCEPTED" },
-  };
+  return { ...event, myParticipation: { status: "PENDING" } };
 }
 
 async function mockJoinEvent(id: string): Promise<Participation> {
@@ -98,10 +98,13 @@ async function mockJoinEvent(id: string): Promise<Participation> {
   if (!getToken()) throw new ApiError(401, "Connectez-vous pour rejoindre cet événement.");
   const event = MOCK_EVENT_DETAILS[id];
   if (!event) throw new ApiError(404, "Cet événement n'existe pas ou a été supprimé.");
-  if (mockJoined.has(id)) throw new ApiError(409, "Vous participez déjà à cet événement.");
+  // Mêmes codes que le backend : 409 si déjà inscrit, 403 si complet.
+  if (mockJoined.has(id)) {
+    throw new ApiError(409, "Vous avez déjà demandé à participer à cet événement.");
+  }
   if (event.participantsCount >= event.maxParticipants) {
-    throw new ApiError(409, "Cet événement est complet.");
+    throw new ApiError(403, "L'événement est complet.");
   }
   mockJoined.add(id);
-  return { id: `p-${id}`, eventId: id, status: "ACCEPTED", joinedAt: new Date().toISOString() };
+  return { id: `p-${id}`, eventId: id, status: "PENDING", joinedAt: new Date().toISOString() };
 }

@@ -70,10 +70,10 @@ describe("session", () => {
 describe("mocks (aucune NEXT_PUBLIC_API_URL)", () => {
   it("register renvoie un token ou une 409", async () => {
     await expect(
-      register({ email: "new@fluently.app", password: "x", languages: ["en"] }),
+      register({ email: "new@fluently.app", password: "x", firstName: "Milan", lastName: "D" }),
     ).resolves.toHaveProperty("accessToken");
     await expect(
-      register({ email: MOCK_TAKEN_EMAIL, password: "x", languages: ["en"] }),
+      register({ email: MOCK_TAKEN_EMAIL, password: "x", firstName: "Milan", lastName: "D" }),
     ).rejects.toMatchObject({ status: 409 });
   });
 
@@ -121,16 +121,16 @@ describe("détail et participation (mocks)", () => {
   it("joinEvent refuse un événement inconnu ou complet", async () => {
     setToken("jwt");
     await expect(joinEvent("inconnu")).rejects.toMatchObject({ status: 404 });
-    await expect(joinEvent("2")).rejects.toMatchObject({ status: 409 });
+    await expect(joinEvent("2")).rejects.toMatchObject({ status: 403 });
   });
 
-  it("joinEvent inscrit une seule fois et met à jour le détail", async () => {
+  it("joinEvent crée une demande en attente, une seule fois", async () => {
     setToken("jwt");
     const before = await getEvent("3");
-    await expect(joinEvent("3")).resolves.toMatchObject({ eventId: "3", status: "ACCEPTED" });
+    await expect(joinEvent("3")).resolves.toMatchObject({ eventId: "3", status: "PENDING" });
     const after = await getEvent("3");
-    expect(after.myParticipation).toEqual({ status: "ACCEPTED" });
-    expect(after.participantsCount).toBe(before.participantsCount + 1);
+    expect(after.myParticipation).toEqual({ status: "PENDING" });
+    expect(after.participantsCount).toBe(before.participantsCount);
     await expect(joinEvent("3")).rejects.toMatchObject({ status: 409 });
   });
 });
