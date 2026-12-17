@@ -100,3 +100,15 @@ export interface Participation {
   status: ParticipationStatus;
   joinedAt: string;
 }
+
+/** Laissez-passer d'un participant accepté (GET /events/:id/checkin/qr). */
+export interface CheckinPass {
+  qrToken: string;
+  expiresAt: string; // ISO 8601
+}
+
+/** Réponse de POST /events/:id/checkin (FRONT-04 / BACK-07). */
+export interface CheckinResult {
+  participant: UserPreview;
+  checkedInAt: string; // ISO 8601
+}

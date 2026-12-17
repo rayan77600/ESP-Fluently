@@ -36,9 +36,12 @@ Le backend écoute lui aussi sur le port 3000 : lancez alors le frontend sur un 
 | FRONT-01 | `/register` | Inscription (prénom, nom, e-mail, mot de passe, langues) : validation client, appel `POST /auth/register`, gestion des erreurs API, redirection vers `/profile/setup` |
 | FRONT-02 | `/` | Découverte : liste d'événements, filtres (ville, langue, type, date) synchronisés dans l'URL, appel `GET /events`, états de chargement / erreur / vide, pagination |
 | FRONT-03 | `/events/[id]` | Détail d'un événement : hôte, langues, participants, derniers messages du chat, album photo, bouton « Rejoindre » (demande de participation) avec gestion complet / déjà inscrit / non connecté |
+| FRONT-04 | `/events/[id]/checkin` | Check-in par QR code : le participant accepté affiche son QR (avec code de secours) sur la page de l'événement ; l'hôte scanne à la caméra ou saisit le code, avec retour visuel et vibration, et voit la liste des arrivées |
 
 En mode mock, l'adresse `deja.inscrit@fluently.app` simule une erreur 409 (compte existant).
-L'événement « Tapas y conversación » est complet, pour tester ce cas.
+L'événement « Tapas y conversación » est complet, pour tester ce cas. Après une inscription en mode mock,
+vous êtes l'hôte de « Atelier de conversation » : son scanner accepte les codes de démonstration
+`FLY-7-DEMO1` à `FLY-7-DEMO9`.
 
 ## Contrat d'API
 
@@ -52,6 +55,9 @@ backend évolue, c'est le seul fichier à adapter.
 | Découverte | `GET /events?city=` → `Event[]` | Le backend ne filtre que par ville et ne pagine pas : langue, date et pagination sont appliquées côté client |
 | Détail | `GET /events/:id` | Photos et messages ne sont pas encore renvoyés par cet endpoint |
 | Rejoindre | `POST /participations/events/:id/join` | Crée une demande `pending` ; seules les participations `accepted` comptent dans les places |
+
+| Check-in — participant | `GET /events/:id/checkin/qr` → `{ qrToken, expiresAt }` | **À créer côté backend.** Jeton court et signé, réservé aux participations `accepted` |
+| Check-in — hôte | `POST /events/:id/checkin` `{ qr_token }` → `{ participant, checkedInAt }` | **À créer côté backend (BACK-07).** Erreurs attendues : 400 invalide ou expiré, 403 pas l'hôte, 409 déjà enregistré |
 
 Attendu côté backend pour aller plus loin (BACK-05) : filtres `language`, `type`, `date` et pagination
 sur `GET /events`, champ `type` sur l'événement, photos et derniers messages dans `GET /events/:id`.

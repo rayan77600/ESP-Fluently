@@ -91,4 +91,19 @@ export const MOCK_EVENTS: EventSummary[] = [
     participantsCount: 6,
     host: { id: "h6", firstName: "Emma" },
   },
+  {
+    id: "7",
+    title: "Atelier de conversation (vous êtes l'hôte)",
+    description:
+      "Événement de démonstration organisé par l'utilisateur connecté en mode mock, pour tester le scanner de check-in.",
+    city: "Paris",
+    location: "Café de la Gare, 4e",
+    eventDate: inDays(6, 18),
+    type: "CONVERSATION_TABLE",
+    languages: [{ code: "fr", name: "Français" }],
+    maxParticipants: 10,
+    participantsCount: 5,
+    // "me" est le `sub` du JWT factice émis par l'inscription en mode mock.
+    host: { id: "me", firstName: "Vous" },
+  },
 ];

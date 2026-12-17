@@ -66,6 +66,21 @@ describe("EventDetails (FRONT-03)", () => {
     expect(container.querySelector('img[src="/sarah.png"]')).toBeInTheDocument();
   });
 
+  it("propose le scanner à l'hôte au lieu du bouton Rejoindre", async () => {
+    setToken(`h.${btoa(JSON.stringify({ sub: "h1" }))}.s`);
+    getEventMock.mockResolvedValue(openEvent); // hôte : { id: "h1" }
+    render(<EventDetails id="1" />);
+    const link = await screen.findByRole("link", { name: "Scanner les arrivées" });
+    expect(link).toHaveAttribute("href", "/events/1/checkin");
+    expect(screen.queryByRole("button", { name: "Rejoindre" })).not.toBeInTheDocument();
+  });
+
+  it("propose le QR code de check-in aux participants acceptés", async () => {
+    getEventMock.mockResolvedValue(withOverrides({ myParticipation: { status: "ACCEPTED" } }));
+    render(<EventDetails id="1" />);
+    expect(await screen.findByRole("button", { name: "Afficher mon QR code" })).toBeInTheDocument();
+  });
+
   it("désactive le bouton quand l'événement est complet", async () => {
     getEventMock.mockResolvedValue(fullEvent);
     render(<EventDetails id="2" />);

@@ -3,6 +3,7 @@
  * Les modules sont rechargés après avoir fixé la variable, car USE_MOCKS est évalué à l'import.
  */
 import type * as AuthModule from "@/lib/api/auth";
+import type * as CheckinModule from "@/lib/api/checkin";
 import type * as EventsModule from "@/lib/api/events";
 import type * as UsersModule from "@/lib/api/users";
 import type * as SessionModule from "@/lib/session";
@@ -10,6 +11,7 @@ import type * as SessionModule from "@/lib/session";
 const API = "http://localhost:3000/api";
 
 let auth: typeof AuthModule;
+let checkin: typeof CheckinModule;
 let events: typeof EventsModule;
 let users: typeof UsersModule;
 let session: typeof SessionModule;
@@ -37,6 +39,7 @@ beforeEach(async () => {
   process.env.NEXT_PUBLIC_API_URL = API;
   jest.resetModules();
   auth = await import("@/lib/api/auth");
+  checkin = await import("@/lib/api/checkin");
   events = await import("@/lib/api/events");
   users = await import("@/lib/api/users");
   session = await import("@/lib/session");
@@ -119,5 +122,21 @@ describe("API réelle", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     fetchMock.mockRejectedValue(new TypeError("offline"));
     await expect(users.addPracticeLanguages(["en"])).resolves.toEqual(["en"]);
+  });
+
+  it("check-in : récupère le QR du participant et l'envoie en qr_token", async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, { qrToken: "tok", expiresAt: "2027-01-15T20:00:00Z" }));
+    await expect(checkin.getCheckinPass("7")).resolves.toEqual({
+      qrToken: "tok",
+      expiresAt: "2027-01-15T20:00:00Z",
+    });
+    expect(calledUrl(0)).toBe(`${API}/events/7/checkin/qr`);
+
+    fetchMock.mockResolvedValueOnce(
+      respond(201, { participant: { id: "4", firstName: "Inès" }, checkedInAt: "2027-01-15T18:00:00Z" }),
+    );
+    await checkin.checkIn("7", "tok");
+    expect(calledUrl(1)).toBe(`${API}/events/7/checkin`);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ qr_token: "tok" });
   });
 });

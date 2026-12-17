@@ -6,6 +6,8 @@ import type { EventDetail, ParticipationStatus, UserPreview } from "@/types";
 import { getEvent } from "@/lib/api/events";
 import { ApiError } from "@/lib/api/client";
 import { EVENT_TYPE_LABELS } from "@/lib/languages";
+import { getCurrentUserId } from "@/lib/session";
+import { CheckinPassCard } from "@/components/checkin/CheckinPassCard";
 import { JoinEventButton } from "./JoinEventButton";
 
 type Result =
@@ -91,6 +93,8 @@ export function EventDetails({ id }: { id: string }) {
 
   const remaining = Math.max(0, event.maxParticipants - event.participantsCount);
   const isFull = remaining === 0;
+  // Rendu uniquement côté client (après chargement) : lire le token ici est sans risque d'hydratation.
+  const isHost = event.host.id === getCurrentUserId();
 
   return (
     <article className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -130,13 +134,26 @@ export function EventDetails({ id }: { id: string }) {
                 ? `${remaining} places restantes`
                 : "1 place restante"}
           </p>
-          <JoinEventButton
-            eventId={event.id}
-            isFull={isFull}
-            status={event.myParticipation?.status ?? null}
-            onJoined={handleJoined}
-          />
+          {isHost ? (
+            <Link
+              href={`/events/${event.id}/checkin`}
+              className="block w-full rounded-lg bg-brand px-4 py-2.5 text-center font-semibold text-white hover:bg-brand-hover"
+            >
+              Scanner les arrivées
+            </Link>
+          ) : (
+            <JoinEventButton
+              eventId={event.id}
+              isFull={isFull}
+              status={event.myParticipation?.status ?? null}
+              onJoined={handleJoined}
+            />
+          )}
         </div>
+
+        {!isHost && event.myParticipation?.status === "ACCEPTED" && (
+          <CheckinPassCard eventId={event.id} />
+        )}
 
         <div className="rounded-2xl border border-border bg-surface p-5">
           <p className="mb-2 text-sm text-muted">Organisé par</p>
