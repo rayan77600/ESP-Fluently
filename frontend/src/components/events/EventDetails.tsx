@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api/client";
 import { EVENT_TYPE_LABELS } from "@/lib/languages";
 import { getCurrentUserId } from "@/lib/session";
 import { CheckinPassCard } from "@/components/checkin/CheckinPassCard";
+import { EventChat } from "@/components/chat/EventChat";
 import { JoinEventButton } from "./JoinEventButton";
 
 type Result =
@@ -22,7 +23,6 @@ const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
   minute: "2-digit",
 });
 
-const timeFormatter = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 export function EventDetails({ id }: { id: string }) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -94,7 +94,8 @@ export function EventDetails({ id }: { id: string }) {
   const remaining = Math.max(0, event.maxParticipants - event.participantsCount);
   const isFull = remaining === 0;
   // Rendu uniquement côté client (après chargement) : lire le token ici est sans risque d'hydratation.
-  const isHost = event.host.id === getCurrentUserId();
+  const currentUserId = getCurrentUserId();
+  const isHost = currentUserId !== null && event.host.id === currentUserId;
 
   return (
     <article className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -184,29 +185,13 @@ export function EventDetails({ id }: { id: string }) {
           )}
         </Section>
 
-        <Section title="Chat du groupe">
-          {event.recentMessages.length === 0 ? (
-            <p className="text-sm text-muted">Aucun message pour le moment.</p>
-          ) : (
-            <ul className="space-y-3">
-              {event.recentMessages.map((message) => (
-                <li key={message.id} className="flex gap-3 text-sm">
-                  <Avatar user={message.user} />
-                  <div>
-                    <p>
-                      <span className="font-semibold">{message.user.firstName}</span>{" "}
-                      <time dateTime={message.createdAt} className="text-xs text-muted">
-                        {timeFormatter.format(new Date(message.createdAt))}
-                      </time>
-                    </p>
-                    <p>{message.content}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-3 text-xs text-muted">Le chat en temps réel sera bientôt disponible.</p>
-        </Section>
+        <EventChat
+          eventId={event.id}
+          eventTitle={event.title}
+          me={currentUserId ? { id: currentUserId, firstName: "Vous" } : null}
+          canChat={isHost || event.myParticipation?.status === "ACCEPTED"}
+          preview={event.recentMessages}
+        />
 
         <Section title="Album photo">
           {event.photos.length === 0 ? (

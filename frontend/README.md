@@ -37,6 +37,7 @@ Le backend écoute lui aussi sur le port 3000 : lancez alors le frontend sur un 
 | FRONT-02 | `/` | Découverte : liste d'événements, filtres (ville, langue, type, date) synchronisés dans l'URL, appel `GET /events`, états de chargement / erreur / vide, pagination |
 | FRONT-03 | `/events/[id]` | Détail d'un événement : hôte, langues, participants, derniers messages du chat, album photo, bouton « Rejoindre » (demande de participation) avec gestion complet / déjà inscrit / non connecté |
 | FRONT-04 | `/events/[id]/checkin` | Check-in par QR code : le participant accepté affiche son QR (avec code de secours) sur la page de l'événement ; l'hôte scanne à la caméra ou saisit le code, avec retour visuel et vibration, et voit la liste des arrivées |
+| FRONT-05 | `/events/[id]` | Chat de groupe en temps réel (Socket.io) : historique, envoi avec affichage immédiat, indicateur « … écrit », état de connexion, notification quand l'onglet est en arrière-plan ; réservé à l'hôte et aux participants acceptés |
 
 En mode mock, l'adresse `deja.inscrit@fluently.app` simule une erreur 409 (compte existant).
 L'événement « Tapas y conversación » est complet, pour tester ce cas. Après une inscription en mode mock,
@@ -58,6 +59,10 @@ backend évolue, c'est le seul fichier à adapter.
 
 | Check-in — participant | `GET /events/:id/checkin/qr` → `{ qrToken, expiresAt }` | **À créer côté backend.** Jeton court et signé, réservé aux participations `accepted` |
 | Check-in — hôte | `POST /events/:id/checkin` `{ qr_token }` → `{ participant, checkedInAt }` | **À créer côté backend (BACK-07).** Erreurs attendues : 400 invalide ou expiré, 403 pas l'hôte, 409 déjà enregistré |
+| Chat — connexion | Socket.io, namespace `/chat` sur l'origine de l'API (sans `/api`), JWT dans `auth.token` | **À créer côté backend.** Transports `websocket` puis `polling` |
+| Chat — rejoindre | `chat:join { eventId }` → ack `{ ok, data: Message[] }` | **À créer côté backend.** Refus si l'utilisateur n'est ni l'hôte ni participant accepté |
+| Chat — envoyer | `chat:message { eventId, content }` → ack `{ ok, data: Message }`, diffusé à la salle en `chat:message` | **À créer côté backend.** `Message = { id, eventId, content, sentAt, author }` |
+| Chat — saisie | `chat:typing { eventId, typing }`, diffusé en `chat:typing { eventId, user, typing }` | **À créer côté backend** |
 
 Attendu côté backend pour aller plus loin (BACK-05) : filtres `language`, `type`, `date` et pagination
 sur `GET /events`, champ `type` sur l'événement, photos et derniers messages dans `GET /events/:id`.
