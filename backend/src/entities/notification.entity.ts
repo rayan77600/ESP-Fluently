@@ -9,6 +9,7 @@ import {
 import { User } from './user.entity';
 
 export enum NotificationType {
+  d
   PARTICIPATION = 'participation',
   MESSAGE = 'message',
   SYSTEM = 'system',
