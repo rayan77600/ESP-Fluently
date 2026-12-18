@@ -2,32 +2,35 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   IsEmail,
   IsString,
+  Matches,
+  MaxLength,
   MinLength,
-  IsOptional,
-  IsEnum,
+  IsByteLength,
 } from 'class-validator';
-import { UserRole } from '../../../entities/user.entity';
 
 export class RegisterDto {
-  @ApiProperty({ example: 'jean.dupont@email.com' })
-  @IsEmail({}, { message: 'Email invalide' })
+  @ApiProperty()
+  @IsEmail()
+  @MaxLength(254)
   email: string;
 
-  @ApiProperty({ example: 'MotDePasse123!' })
+  @ApiProperty({ minLength: 8, writeOnly: true })
   @IsString()
-  @MinLength(6, { message: 'Le mot de passe doit faire au moins 6 caractères' })
+  @MinLength(8)
+  @IsByteLength(1, 72)
+  @Matches(/[A-Za-z]/)
+  @Matches(/\d/)
   password: string;
 
-  @ApiProperty({ example: 'Jean' })
+  @ApiProperty()
   @IsString()
+  @MaxLength(100)
+  @Matches(/\S/)
   firstName: string;
 
-  @ApiProperty({ example: 'Dupont' })
+  @ApiProperty()
   @IsString()
+  @MaxLength(100)
+  @Matches(/\S/)
   lastName: string;
-
-  @ApiProperty({ enum: UserRole, required: false, default: UserRole.USER })
-  @IsOptional()
-  @IsEnum(UserRole)
-  role?: UserRole;
 }

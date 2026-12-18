@@ -33,7 +33,7 @@ export class ParticipationsService {
 
     // L'hôte ne peut pas participer à son propre événement
     if (event.hostId === userId) {
-      throw new ForbiddenException('Vous êtes l\'hôte de cet événement');
+      throw new ForbiddenException("Vous êtes l'hôte de cet événement");
     }
 
     // Vérifier si déjà inscrit
@@ -41,7 +41,9 @@ export class ParticipationsService {
       where: { eventId, userId },
     });
     if (existing) {
-      throw new ConflictException('Vous avez déjà demandé à participer à cet événement');
+      throw new ConflictException(
+        'Vous avez déjà demandé à participer à cet événement',
+      );
     }
 
     // Vérifier la capacité max
@@ -49,7 +51,7 @@ export class ParticipationsService {
       (p) => p.status === ParticipationStatus.ACCEPTED,
     ).length;
     if (acceptedCount >= event.maxParticipants) {
-      throw new ForbiddenException('L\'événement est complet');
+      throw new ForbiddenException("L'événement est complet");
     }
 
     const participation = this.participationRepository.create({
@@ -61,17 +63,39 @@ export class ParticipationsService {
     return this.participationRepository.save(participation);
   }
 
-  async getEventParticipations(eventId: number) {
+  async getEventParticipations(eventId: number, hostId: number) {
+    const event = await this.eventRepository.findOneBy({ id: eventId });
+    if (!event) throw new NotFoundException('Événement introuvable');
+    if (event.hostId !== hostId) throw new ForbiddenException();
     return this.participationRepository.find({
       where: { eventId },
       relations: ['user'],
+      select: { user: { id: true, firstName: true, profilePicture: true } },
     });
   }
 
   async getMyParticipations(userId: number) {
     return this.participationRepository.find({
       where: { userId },
-      relations: ['event', 'event.host', 'event.eventLanguages', 'event.eventLanguages.language'],
+      relations: [
+        'event',
+        'event.host',
+        'event.eventLanguages',
+        'event.eventLanguages.language',
+      ],
+      select: {
+        event: {
+          id: true,
+          title: true,
+          city: true,
+          address: true,
+          eventDate: true,
+          description: true,
+          maxParticipants: true,
+          hostId: true,
+          host: { id: true, firstName: true, profilePicture: true },
+        },
+      },
     });
   }
 
@@ -86,11 +110,13 @@ export class ParticipationsService {
     });
 
     if (!participation) {
-      throw new NotFoundException(`Participation #${participationId} non trouvée`);
+      throw new NotFoundException(
+        `Participation #${participationId} non trouvée`,
+      );
     }
 
     if (participation.event.hostId !== hostId) {
-      throw new ForbiddenException('Seul l\'hôte peut gérer les participations');
+      throw new ForbiddenException("Seul l'hôte peut gérer les participations");
     }
 
     participation.status = updateDto.status;

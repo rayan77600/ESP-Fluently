@@ -18,7 +18,10 @@ import {
 } from '@nestjs/swagger';
 import { ParticipationsService } from './participations.service';
 import { UpdateParticipationDto } from './dto/update-participation.dto';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import {
+  JwtAuthGuard,
+  type AuthenticatedRequest,
+} from '../../common/guards/jwt-auth.guard';
 
 @ApiTags('Participations')
 @ApiBearerAuth('JWT-auth')
@@ -33,7 +36,7 @@ export class ParticipationsController {
   @ApiResponse({ status: 409, description: 'Déjà inscrit à cet événement' })
   joinEvent(
     @Param('eventId', ParseIntPipe) eventId: number,
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
   ) {
     return this.participationsService.joinEvent(eventId, req.user.id);
   }
@@ -42,20 +45,28 @@ export class ParticipationsController {
   @ApiOperation({ summary: 'Annuler ma participation à un événement' })
   cancelParticipation(
     @Param('eventId', ParseIntPipe) eventId: number,
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
   ) {
     return this.participationsService.cancelParticipation(eventId, req.user.id);
   }
 
   @Get('events/:eventId')
-  @ApiOperation({ summary: 'Liste des participants d\'un événement (hôte)' })
-  getEventParticipations(@Param('eventId', ParseIntPipe) eventId: number) {
-    return this.participationsService.getEventParticipations(eventId);
+  @ApiOperation({ summary: "Liste des participants d'un événement (hôte)" })
+  getEventParticipations(
+    @Param('eventId', ParseIntPipe) eventId: number,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.participationsService.getEventParticipations(
+      eventId,
+      req.user.id,
+    );
   }
 
   @Get('me')
-  @ApiOperation({ summary: 'Mes participations (tous mes événements rejoints)' })
-  getMyParticipations(@Request() req) {
+  @ApiOperation({
+    summary: 'Mes participations (tous mes événements rejoints)',
+  })
+  getMyParticipations(@Request() req: AuthenticatedRequest) {
     return this.participationsService.getMyParticipations(req.user.id);
   }
 
@@ -65,7 +76,7 @@ export class ParticipationsController {
   updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateDto: UpdateParticipationDto,
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
   ) {
     return this.participationsService.updateStatus(id, updateDto, req.user.id);
   }

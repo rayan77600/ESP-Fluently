@@ -1,4 +1,11 @@
 node_modules
 dist
+coverage
 .git
-.env
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+*.log
+ai-services
+docker-compose*.yml

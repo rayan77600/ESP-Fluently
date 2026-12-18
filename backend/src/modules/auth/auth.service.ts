@@ -20,7 +20,7 @@ export class AuthService {
   ) {}
 
   async register(registerDto: RegisterDto) {
-    const { email, password, firstName, lastName, role } = registerDto;
+    const { email, password, firstName, lastName } = registerDto;
 
     const existingUser = await this.usersRepository.findOne({
       where: { email },
@@ -36,7 +36,7 @@ export class AuthService {
       password: hashedPassword,
       firstName,
       lastName,
-      role: role || UserRole.USER,
+      role: UserRole.USER,
     });
 
     const savedUser = await this.usersRepository.save(user);
@@ -51,7 +51,11 @@ export class AuthService {
 
   async login(loginDto: LoginDto) {
     const { email, password } = loginDto;
-    const user = await this.usersRepository.findOne({ where: { email } });
+    const user = await this.usersRepository
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.email = :email', { email })
+      .getOne();
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
       throw new UnauthorizedException('Email ou mot de passe incorrect');
@@ -79,16 +83,12 @@ export class AuthService {
   }
 
   private generateToken(user: User): string {
-    const payload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    };
-    return this.jwtService.sign(payload);
+    return this.jwtService.sign({ sub: user.id });
   }
 
   private sanitizeUser(user: User) {
-    const { password, ...result } = user as any;
+    const { password: _password, ...result } = user;
+    void _password;
     return result;
   }
 }

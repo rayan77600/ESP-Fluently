@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../../entities/user.entity';
@@ -26,15 +22,33 @@ export class UsersService {
 
   async findAll() {
     return this.usersRepository.find({
-      select: ['id', 'firstName', 'lastName', 'email', 'city', 'role', 'profilePicture', 'bio'],
+      select: [
+        'id',
+        'firstName',
+        'lastName',
+        'email',
+        'city',
+        'role',
+        'profilePicture',
+        'bio',
+      ],
     });
   }
 
-  async findOne(id: number) {
+  async findOne(id: number, ownProfile = false) {
     const user = await this.usersRepository.findOne({
       where: { id },
       relations: ['userLanguages', 'userLanguages.language'],
-      select: ['id', 'firstName', 'lastName', 'email', 'bio', 'city', 'role', 'profilePicture', 'createdAt'],
+      select: {
+        id: true,
+        firstName: true,
+        bio: true,
+        city: true,
+        profilePicture: true,
+        ...(ownProfile
+          ? { email: true, lastName: true, role: true, createdAt: true }
+          : {}),
+      },
     });
     if (!user) throw new NotFoundException(`Utilisateur #${id} non trouvé`);
     return user;
@@ -45,10 +59,7 @@ export class UsersService {
     if (!user) throw new NotFoundException(`Utilisateur #${id} non trouvé`);
 
     Object.assign(user, updateProfileDto);
-    const saved = await this.usersRepository.save(user);
-
-    const { password, ...result } = saved as any;
-    return result;
+    return this.usersRepository.save(user);
   }
 
   // ✅ Nouveau
@@ -65,7 +76,8 @@ export class UsersService {
     const language = await this.languageRepository.findOne({
       where: { id: languageId },
     });
-    if (!language) throw new NotFoundException(`Langue #${languageId} non trouvée`);
+    if (!language)
+      throw new NotFoundException(`Langue #${languageId} non trouvée`);
 
     const existing = await this.userLanguageRepository.findOne({
       where: { userId, languageId },
@@ -88,7 +100,9 @@ export class UsersService {
       where: { userId, languageId },
     });
     if (!userLanguage) {
-      throw new NotFoundException('Cette langue n\'est pas associée à cet utilisateur');
+      throw new NotFoundException(
+        "Cette langue n'est pas associée à cet utilisateur",
+      );
     }
     return this.userLanguageRepository.remove(userLanguage);
   }

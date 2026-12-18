@@ -14,7 +14,7 @@ def test_filtrage_base():
     response = client.post("/matchmaking", json={"city": "Paris", "language": "fr"})
     assert response.status_code == 200
     data = response.json()["recommendations"]
-    assert len(data) == 3
+    assert sorted(event["eventId"] for event in data) == [1, 4, 5, 7]
 
 # Vérifie le filtrage par date uniquement (sans préciser la ville ni la langue)
 def test_filtrage_date():
@@ -28,7 +28,7 @@ def test_filtrage_ville_seule():
     response = client.post("/matchmaking", json={"city": "Paris"})
     assert response.status_code == 200
     data = response.json()["recommendations"]
-    assert len(data) == 5
+    assert sorted(event["eventId"] for event in data) == [1, 2, 4, 5, 6, 7]
 
 # Vérifie le filtrage par langue uniquement (sans préciser la ville ni la date)
 def test_filtrage_langue_seule():

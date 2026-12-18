@@ -6,6 +6,8 @@ import {
   type Relation,
 } from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
+import type { UserLanguage } from './user-language.entity';
+import type { EventLanguage } from './event-language.entity';
 
 @Entity('languages')
 export class Language {
@@ -22,8 +24,8 @@ export class Language {
 
   // Relations — on utilise () => import(...) pour éviter la circularité
   @OneToMany('UserLanguage', 'language')
-  userLanguages: Relation<any[]>;
+  userLanguages: Relation<UserLanguage[]>;
 
   @OneToMany('EventLanguage', 'language')
-  eventLanguages: Relation<any[]>;
+  eventLanguages: Relation<EventLanguage[]>;
 }

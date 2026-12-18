@@ -1,108 +1,112 @@
+name: fluently-dev
+
 services:
   app:
-    build: .
-    container_name: fluently-backend
-    ports:
-      - "3000:3000"
+    build:
+      context: .
+      target: development
     environment:
-      - NODE_ENV=development
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_USERNAME=fluently
-      - DB_PASSWORD=fluently123
-      - DB_NAME=fluently
+      NODE_ENV: development
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-fluently}
+      DB_PASSWORD: ${DB_PASSWORD:?Run node scripts/init-dev.mjs}
+      DB_NAME: ${DB_NAME:-fluently}
+      JWT_SECRET: ${JWT_SECRET:?Run node scripts/init-dev.mjs}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001,http://127.0.0.1:3001}
     volumes:
-      - .:/usr/src/app
-      - node_modules:/usr/src/app/node_modules  # nommé ici
+      - ./src:/app/src:ro
+    ports:
+      - "127.0.0.1:3000:3000"
     depends_on:
-      - postgres
-    command: npm run start:dev
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      start_period: 45s
+      retries: 8
+
+  frontend:
+    build:
+      context: ../frontend
+      target: development
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3000/api
+      NEXT_PUBLIC_USE_MOCKS: "false"
+    volumes:
+      - ../frontend/src:/app/src:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 15s
+      start_period: 60s
+      retries: 5
 
   postgres:
     image: postgres:16-alpine
-    container_name: fluently-postgres
-    restart: always
     environment:
-      POSTGRES_DB: fluently
-      POSTGRES_USER: fluently
-      POSTGRES_PASSWORD: fluently123
+      POSTGRES_DB: ${DB_NAME:-fluently}
+      POSTGRES_USER: ${DB_USERNAME:-fluently}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run node scripts/init-dev.mjs}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   pgadmin:
-    image: dpage/pgadmin4
-    container_name: fluently-pgadmin
-    restart: always
+    image: dpage/pgadmin4:9
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@fluently.com
-      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-dev@fluently.org}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?Run node scripts/init-dev.mjs}
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1/misc/ping',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 6
 
+  # Each FastAPI image defines its own /health check.
   conversation-service:
-    build:
-      context: ./ai-services/conversation-service
+    build: ./ai-services/conversation-service
     ports:
       - "127.0.0.1:8001:8000"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
 
   recommendation-service:
-    build:
-      context: ./ai-services/recommendation-service
+    build: ./ai-services/recommendation-service
     ports:
       - "127.0.0.1:8002:8000"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
 
   matchmaking-service:
-    build:
-      context: ./ai-services/matchmaking-service
+    build: ./ai-services/matchmaking-service
     ports:
       - "127.0.0.1:8003:8000"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
 
   event-generator-service:
-    build:
-      context: ./ai-services/event-generator-service
+    build: ./ai-services/event-generator-service
     ports:
       - "127.0.0.1:8004:8000"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
 
   feedback-analysis-service:
-    build:
-      context: ./ai-services/feedback-analysis-service
+    build: ./ai-services/feedback-analysis-service
     ports:
       - "127.0.0.1:8005:8000"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
 
 volumes:
   postgres_data:
-  node_modules:   # déclare le volume nommé

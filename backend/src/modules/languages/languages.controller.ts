@@ -9,11 +9,7 @@ import {
   ParseIntPipe,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { LanguagesService } from './languages.service';
 import { CreateLanguageDto } from './dto/create-language.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -33,7 +29,7 @@ export class LanguagesController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Détail d\'une langue (public)' })
+  @ApiOperation({ summary: "Détail d'une langue (public)" })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.languagesService.findOne(id);
   }

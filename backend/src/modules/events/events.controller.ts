@@ -21,9 +21,11 @@ import {
 import { EventsService } from './events.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from '../../entities/user.entity';
+import {
+  JwtAuthGuard,
+  type AuthenticatedRequest,
+} from '../../common/guards/jwt-auth.guard';
+import { OptionalJwtGuard } from '../../common/guards/jwt-auth.guard';
 
 @ApiTags('Events')
 @Controller('events')
@@ -41,23 +43,29 @@ export class EventsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({ summary: 'Mes événements créés (hôte)' })
-  getMyEvents(@Request() req) {
+  getMyEvents(@Request() req: AuthenticatedRequest) {
     return this.eventsService.getMyEvents(req.user.id);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Détail d\'un événement (public)' })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.eventsService.findOne(id);
+  @UseGuards(OptionalJwtGuard)
+  @ApiOperation({ summary: "Détail d'un événement (public)" })
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req: { user?: { id: number } },
+  ) {
+    return this.eventsService.findOne(id, req.user?.id);
   }
 
   @Post()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT-auth')
-  @ApiOperation({ summary: 'Créer un événement (rôle HOST ou ADMIN requis)' })
+  @ApiOperation({ summary: 'Créer un événement et devenir hôte' })
   @ApiResponse({ status: 201, description: 'Événement créé avec succès' })
-  @ApiResponse({ status: 403, description: 'Rôle HOST ou ADMIN requis' })
-  create(@Body() createEventDto: CreateEventDto, @Request() req) {
+  create(
+    @Body() createEventDto: CreateEventDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
     return this.eventsService.create(createEventDto, req.user.id);
   }
 
@@ -68,7 +76,7 @@ export class EventsController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateEventDto: UpdateEventDto,
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
   ) {
     return this.eventsService.update(id, updateEventDto, req.user.id);
   }
@@ -77,7 +85,10 @@ export class EventsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({ summary: 'Supprimer un événement (hôte uniquement)' })
-  remove(@Param('id', ParseIntPipe) id: number, @Request() req) {
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req: AuthenticatedRequest,
+  ) {
     return this.eventsService.remove(id, req.user.id);
   }
 }

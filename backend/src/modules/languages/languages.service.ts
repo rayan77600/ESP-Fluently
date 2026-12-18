@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Language } from '../../entities/language.entity';
@@ -25,7 +29,10 @@ export class LanguagesService {
     const existing = await this.languageRepository.findOne({
       where: { code: createLanguageDto.code },
     });
-    if (existing) throw new ConflictException(`La langue avec le code "${createLanguageDto.code}" existe déjà`);
+    if (existing)
+      throw new ConflictException(
+        `La langue avec le code "${createLanguageDto.code}" existe déjà`,
+      );
 
     const language = this.languageRepository.create(createLanguageDto);
     return this.languageRepository.save(language);

@@ -9,6 +9,7 @@ import { Event } from '../../entities/event.entity';
 import { EventLanguage } from '../../entities/event-language.entity';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
+import { ParticipationStatus } from '../../entities/participation.entity';
 import { User, UserRole } from '../../entities/user.entity';
 
 @Injectable()
@@ -19,31 +20,33 @@ export class EventsService {
 
     @InjectRepository(EventLanguage)
     private eventLanguageRepository: Repository<EventLanguage>,
-
-    @InjectRepository(User)                          // ← ajoute ça
-    private usersRepository: Repository<User>,
   ) {}
 
   async create(createEventDto: CreateEventDto, hostId: number) {
     const { languageIds, ...eventData } = createEventDto;
 
-    // Promouvoir en HOST si encore USER
-    await this.usersRepository.update(
-      { id: hostId, role: UserRole.USER },
-      { role: UserRole.HOST },
+    const id = await this.eventsRepository.manager.transaction(
+      async (manager) => {
+        const event = manager.create(Event, { ...eventData, hostId });
+        await manager.save(event);
+        if (languageIds?.length) {
+          await manager.insert(
+            EventLanguage,
+            languageIds.map((languageId) => ({
+              eventId: event.id,
+              languageId,
+            })),
+          );
+        }
+        await manager.update(
+          User,
+          { id: hostId, role: UserRole.USER },
+          { role: UserRole.HOST },
+        );
+        return event.id;
+      },
     );
-
-    const event = this.eventsRepository.create({ ...eventData, hostId });
-    const savedEvent = await this.eventsRepository.save(event);
-
-    if (languageIds && languageIds.length > 0) {
-      const eventLanguages = languageIds.map((languageId) =>
-        this.eventLanguageRepository.create({ eventId: savedEvent.id, languageId }),
-      );
-      await this.eventLanguageRepository.save(eventLanguages);
-    }
-
-    return this.findOne(savedEvent.id);
+    return this.findOne(id, hostId);
   }
 
   async findAll(city?: string) {
@@ -52,13 +55,21 @@ export class EventsService {
       .leftJoinAndSelect('event.host', 'host')
       .leftJoinAndSelect('event.eventLanguages', 'eventLanguages')
       .leftJoinAndSelect('eventLanguages.language', 'language')
-      .leftJoinAndSelect('event.participations', 'participations')
+      .leftJoinAndSelect(
+        'event.participations',
+        'participations',
+        'participations.status = :accepted',
+        { accepted: ParticipationStatus.ACCEPTED },
+      )
       .select([
         'event',
-        'host.id', 'host.firstName', 'host.lastName', 'host.profilePicture',
+        'host.id',
+        'host.firstName',
+        'host.profilePicture',
         'eventLanguages',
         'language',
-        'participations.id', 'participations.status',
+        'participations.id',
+        'participations.status',
       ]);
 
     if (city) {
@@ -68,7 +79,7 @@ export class EventsService {
     return query.orderBy('event.eventDate', 'ASC').getMany();
   }
 
-  async findOne(id: number) {
+  async findOne(id: number, viewerId?: number) {
     const event = await this.eventsRepository.findOne({
       where: { id },
       relations: [
@@ -78,9 +89,22 @@ export class EventsService {
         'participations',
         'participations.user',
       ],
+      select: {
+        host: { id: true, firstName: true, profilePicture: true },
+        participations: {
+          id: true,
+          status: true,
+          userId: true,
+          user: { id: true, firstName: true, profilePicture: true },
+        },
+      },
     });
 
     if (!event) throw new NotFoundException(`Événement #${id} non trouvé`);
+    // Only the requester sees their own pending or refused request.
+    event.participations = event.participations.filter(
+      (p) => p.status === ParticipationStatus.ACCEPTED || p.userId === viewerId,
+    );
     return event;
   }
 
@@ -89,7 +113,7 @@ export class EventsService {
     if (!event) throw new NotFoundException(`Événement #${id} non trouvé`);
 
     if (event.hostId !== userId) {
-      throw new ForbiddenException('Seul l\'hôte peut modifier cet événement');
+      throw new ForbiddenException("Seul l'hôte peut modifier cet événement");
     }
 
     const { languageIds, ...eventData } = updateEventDto;
@@ -116,7 +140,7 @@ export class EventsService {
     if (!event) throw new NotFoundException(`Événement #${id} non trouvé`);
 
     if (event.hostId !== userId) {
-      throw new ForbiddenException('Seul l\'hôte peut supprimer cet événement');
+      throw new ForbiddenException("Seul l'hôte peut supprimer cet événement");
     }
 
     await this.eventsRepository.remove(event);
@@ -126,7 +150,11 @@ export class EventsService {
   async getMyEvents(userId: number) {
     return this.eventsRepository.find({
       where: { hostId: userId },
-      relations: ['eventLanguages', 'eventLanguages.language', 'participations'],
+      relations: [
+        'eventLanguages',
+        'eventLanguages.language',
+        'participations',
+      ],
     });
   }
 }

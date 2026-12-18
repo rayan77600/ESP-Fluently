@@ -32,7 +32,7 @@ export class User {
   @ApiProperty()
   email: string;
 
-  @Column()
+  @Column({ select: false })
   @Exclude() // ne jamais retourner le mot de passe dans les réponses API
   password: string;
 

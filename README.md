@@ -1,4 +1,17 @@
-# Fluently – README en cours
+# Fluently
+
+## Démarrage avec Docker
+
+Avec Node.js 24 et Docker Compose v2 récent, exécuter depuis la racine du dépôt les commandes suivantes.
+
+```sh
+node scripts/init-dev.mjs
+docker compose -f backend/docker-compose.yml up --build -d --wait --wait-timeout 240
+node scripts/smoke.mjs
+```
+
+Le [site local](http://localhost:3001) utilise [l’API NestJS](http://localhost:3000/api/health).
+Consulter le [guide DevOps et la revue JWT/RBAC](docs/devops-security.md) pour les ports, les tests, les secrets et la CI.
 
 ## 🌍 Présentation du projet
 Fluently est une plateforme web & mobile facilitant l’apprentissage des langues à travers des rencontres réelles et locales.  
@@ -18,13 +31,13 @@ Axée sur l’expression orale, Fluently simplifie la mise en relation, la parti
 **Frontend** : Next.js (Web Mobile)  
 **Backend** : Node.js + NestJS (TypeScript)  
 **Base de données** : PostgreSQL  
-**ORM** : Prisma  
+**ORM** : TypeORM
 
 ### Pourquoi ces choix
 - **Next.js** : performance + rendu serveur + cohérence avec le backend  
 - **NestJS** : architecture modulaire, scalable, APIs propres  
 - **PostgreSQL** : robuste, adapté aux relations complexes  
-- **Prisma** : typage TypeScript + sécurité SQL  
+- **TypeORM** relie les entités NestJS aux tables PostgreSQL.
 
 ---
 

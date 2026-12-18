@@ -12,7 +12,10 @@ export class UpdateProfileDto {
   @IsString()
   lastName?: string;
 
-  @ApiProperty({ required: false, example: 'Passionné de langues et de voyages' })
+  @ApiProperty({
+    required: false,
+    example: 'Passionné de langues et de voyages',
+  })
   @IsOptional()
   @IsString()
   bio?: string;
@@ -32,7 +35,10 @@ export class UpdateProfileDto {
   @IsDateString()
   birthDate?: string;
 
-  @ApiProperty({ required: false, example: 'https://cdn.example.com/photo.jpg' })
+  @ApiProperty({
+    required: false,
+    example: 'https://cdn.example.com/photo.jpg',
+  })
   @IsOptional()
   @IsString()
   profilePicture?: string;

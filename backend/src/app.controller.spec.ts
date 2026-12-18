@@ -1,22 +1,35 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { ServiceUnavailableException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { AppController } from './app.controller';
-import { AppService } from './app.service';
+import { validateEnvironment } from './config';
+import { randomBytes } from 'node:crypto';
 
-describe('AppController', () => {
-  let appController: AppController;
+it('renvoie 503 sans exposer les diagnostics de la base', async () => {
+  const db = {
+    query: jest.fn().mockRejectedValue(new Error('database connection')),
+  };
+  await expect(
+    new AppController(db as unknown as DataSource).health(),
+  ).rejects.toThrow(ServiceUnavailableException);
+});
 
-  beforeEach(async () => {
-    const app: TestingModule = await Test.createTestingModule({
-      controllers: [AppController],
-      providers: [AppService],
-    }).compile();
+const env = {
+  NODE_ENV: 'staging',
+  DB_PASSWORD: randomBytes(32).toString('hex'),
+  JWT_SECRET: randomBytes(32).toString('hex'),
+  CORS_ORIGINS: 'https://staging.example.org',
+};
 
-    appController = app.get<AppController>(AppController);
-  });
+it('désactive les options de développement en staging', () => {
+  expect(validateEnvironment(env).local).toBe(false);
+});
 
-  describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
-    });
-  });
+it.each([
+  { JWT_SECRET: '' },
+  { JWT_SECRET: env.DB_PASSWORD },
+  { DB_PASSWORD: '' },
+  { CORS_ORIGINS: '*' },
+  { CORS_ORIGINS: 'http://example.org' },
+])('refuse une configuration non sûre (cas %#)', (invalid) => {
+  expect(() => validateEnvironment({ ...env, ...invalid })).toThrow();
 });

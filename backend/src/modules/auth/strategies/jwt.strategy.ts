@@ -3,30 +3,35 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from '../auth.service';
+import { jwtOptions } from '../../../config';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
-    private configService: ConfigService,
-    private authService: AuthService,
+    config: ConfigService,
+    private readonly authService: AuthService,
   ) {
-    const jwtSecret = configService.get<string>('JWT_SECRET');
-    if (!jwtSecret) {
-      throw new Error('JWT_SECRET non défini dans le fichier .env');
-    }
-
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      secretOrKey: config.getOrThrow<string>('JWT_SECRET'),
+      algorithms: [jwtOptions.algorithm],
+      issuer: jwtOptions.issuer,
+      audience: jwtOptions.audience,
       ignoreExpiration: false,
-      secretOrKey: jwtSecret,
+      jsonWebTokenOptions: { maxAge: jwtOptions.expiresIn },
     });
   }
 
-  async validate(payload: any) {
+  async validate(payload: { sub?: number; exp?: number }) {
+    if (
+      !payload.sub ||
+      !Number.isSafeInteger(payload.sub) ||
+      payload.sub < 1 ||
+      !Number.isSafeInteger(payload.exp)
+    )
+      throw new UnauthorizedException();
     const user = await this.authService.validateUser(payload.sub);
-    if (!user) {
-      throw new UnauthorizedException('Utilisateur non trouvé');
-    }
-    return user; // Cet objet sera disponible dans req.user
+    if (!user) throw new UnauthorizedException();
+    return { id: user.id, role: user.role };
   }
 }

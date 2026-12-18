@@ -1,9 +1,4 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  ManyToOne,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
 import { Event } from './event.entity';
 import type { Language } from './language.entity';
 
@@ -18,7 +13,9 @@ export class EventLanguage {
   @Column()
   languageId: number;
 
-  @ManyToOne(() => Event, (event) => event.eventLanguages, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Event, (event) => event.eventLanguages, {
+    onDelete: 'CASCADE',
+  })
   event: Event;
 
   @ManyToOne('Language', 'eventLanguages', { onDelete: 'CASCADE' })

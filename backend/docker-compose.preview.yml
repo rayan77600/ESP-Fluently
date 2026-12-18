@@ -1,0 +1,15 @@
+# CI only. Run after the dev smoke test on the same disposable database.
+services:
+  app:
+    build:
+      target: runtime
+    volumes: !reset []
+    environment:
+      NODE_ENV: staging
+      CORS_ORIGINS: https://staging.example.org
+  frontend:
+    build:
+      target: runtime
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3000/api
+    volumes: !reset []
